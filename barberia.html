@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reserva tu Cita — BarberSaaS</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+:root{\n  --gold:#C9A84C;--gold-light:#E8C97A;--dark:#0E0E0E;--dark2:#1A1A1A;
+  --dark3:#252525;--dark4:#2E2E2E;--text:#E8E0D0;--muted:#7A7268;
+  --green:#2ECC71;--red:#E74C3C;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--dark);color:var(--text);min-height:100vh;}
+
+#screenLoading{position:fixed;inset:0;background:var(--dark);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;}
+.spinner{width:50px;height:50px;border:3px solid var(--dark3);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:15px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.landing-barber{background:linear-gradient(rgba(14,14,14,0.85),#0E0E0E), url('https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80') center/cover;padding:60px 20px;text-align:center;border-bottom:1px solid var(--dark2);}
+.landing-barber h1{font-family:'Playfair Display',serif;font-size:2.5rem;color:var(--gold);margin-bottom:5px;}
+.landing-barber p{color:var(--muted);font-size:1rem;}
+
+.main-reserva{max-width:700px;margin:40px auto;padding:0 20px;}
+.card-premium{background:var(--dark2);border:1px solid var(--dark3);padding:30px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.3);}
+.card-premium h3{font-family:'Playfair Display',serif;color:var(--gold);font-size:1.4rem;margin-bottom:20px;border-bottom:1px solid var(--dark3);padding-bottom:10px;}
+
+.form-group{margin-bottom:18px;}
+.form-group label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;}
+.form-group input, .form-group select{width:100%;padding:12px;background:var(--dark3);border:1px solid var(--dark4);border-radius:6px;color:var(--text);font-size:.95rem;outline:none;transition:border .3s;}
+.form-group input:focus, .form-group select:focus{border-color:var(--gold);}
+
+.btn-gold{width:100%;padding:14px;background:linear-gradient(135deg,var(--gold),#A38436);color:var(--dark);border:none;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;transition:all .3s;margin-top:10px;}
+.btn-gold:hover{background:linear-gradient(135deg,var(--gold-light),var(--gold));transform:translateY(-1px);}
+
+#toast{position:fixed;bottom:20px;right:20px;background:var(--green);color:var(--dark);padding:12px 24px;border-radius:6px;font-weight:600;transform:translateY(100px);opacity:0;transition:all .3s ease;z-index:10000;}
+#toast.show{transform:translateY(0);opacity:1;}
+</style>
+</head>
+<body>
+
+<div id="screenLoading"><div class="spinner"></div><p style="color:var(--muted);">Cargando Agenda Comercial...</p></div>
+
+<div class="landing-barber">
+  <h1 id="txtNegocio">Cargando...</h1>
+  <p id="txtBarbero">Por favor espere</p>
+</div>
+
+<div class="main-reserva">
+  <div class="card-premium">
+    <h3>📅 Agendar Turno Online</h3>
+    <form id="formCita">
+      <div class="form-group">
+        <label>Tu Nombre Completo</label>
+        <input type="text" id="cCliente" required placeholder="Ej: Juan Pérez">
+      </div>
+      <div class="form-group">
+        <label>Número de Celular</label>
+        <input type="tel" id="cTelefono" required placeholder="Ej: 3001234567">
+      </div>
+      <div class="form-group">
+        <label>Selecciona Servicio</label>
+        <select id="cServicio" required></select>
+      </div>
+      <div class="form-group">
+        <label>Selecciona Fecha</label>
+        <input type="date" id="cFecha" required>
+      </div>
+      <div class="form-group">
+        <label>Selecciona Hora</label>
+        <select id="cHora" required>
+          <option value="08:00">08:00 AM</option>
+          <option value="09:00">09:00 AM</option>
+          <option value="10:00">10:00 AM</option>
+          <option value="11:00">11:00 AM</option>
+          <option value="02:00">02:00 PM</option>
+          <option value="03:00">03:00 PM</option>
+          <option value="04:00">04:00 PM</option>
+          <option value="05:00">05:00 PM</option>
+          <option value="06:00">06:00 PM</option>
+        </select>
+      </div>
+      <button type="submit" id="btnReservar" class="btn-gold">Confirmar Turno Inmediato</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyD-FALSA_API_KEY_SOLO_REEMPLAZA_SI_QUIERES",
+  authDomain: "barberia-sistema-2026.firebaseapp.com",
+  databaseURL: "https://barberia-sistema-2026-default-rtdb.firebaseio.com",
+  projectId: "barberia-sistema-2026",
+  storageBucket: "barberia-sistema-2026.appspot.com",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+var barberoId = new URLSearchParams(window.location.search).get('id');
+
+window.addEventListener('load', function() {
+  if(!barberoId) {
+    alert('Error: Enlace comercial inválido.');
+    return;
+  }
+  
+  // Establecer fecha mínima hoy
+  var hoy = new Date().toISOString().split('T')[0];
+  document.getElementById('cFecha').min = hoy;
+  document.getElementById('cFecha').value = hoy;
+
+  db.ref('barberos/' + barberoId).once('value', function(snapshot) {
+    document.getElementById('screenLoading').style.display = 'none';
+    if(!snapshot.exists()) {
+      alert('La barbería seleccionada no existe o fue dada de baja.');
+      return;
+    }
+    var b = snapshot.val();
+    document.getElementById('txtNegocio').innerText = b.negocio;
+    document.getElementById('txtBarbero').innerText = 'Atendido por: ' + b.nombre + ' — ' + b.ciudad;
+    
+    var selectServ = document.getElementById('cServicio');
+    selectServ.innerHTML = '';
+    b.servicios.forEach(function(s) {
+      var opt = document.createElement('option');
+      opt.value = s.nombre + ' ($' + s.precio + ')';
+      opt.innerText = s.nombre + ' ($' + s.precio + ')';
+      selectServ.appendChild(opt);
+    });
+  });
+});
+
+document.getElementById('formCita').addEventListener('submit', function(e) {
+  e.preventDefault();
+  var btn = document.getElementById('btnReservar');
+  btn.disabled = true;
+  btn.innerText = 'Procesando Turno...';
+
+  var cliente = document.getElementById('cCliente').value.trim();
+  var telefono = document.getElementById('cTelefono').value.trim();
+  var servicio = document.getElementById('cServicio').value;
+  var fecha = document.getElementById('cFecha').value;
+  var hora = document.getElementById('cHora').value;
+
+  // Validar disponibilidad
+  db.ref('citas').orderByChild('barberoId').equalTo(barberoId).once('value', function(snapshot) {
+    var ocupado = false;
+    snapshot.forEach(function(child) {
+      var cita = child.val();
+      if(cita.fecha === fecha && cita.hora === hora) ocupado = true;
+    });
+
+    if(ocupado) {
+      alert('Lo sentimos, esa hora ya fue reservada por otro cliente. Selecciona otra hora.');
+      btn.disabled = false;
+      btn.innerText = 'Confirmar Turno Inmediato';
+      return;
+    }
+
+    var nuevaCitaRef = db.ref('citas').push();
+    nuevaCitaRef.set({
+      barberoId: barberoId,
+      cliente: cliente,
+      telefono: telefono,
+      servicio: servicio,
+      fecha: fecha,
+      hora: hora
+    }, function(error) {
+      btn.disabled = false;
+      btn.innerText = 'Confirmar Turno Inmediato';
+      if(error) {
+        alert('Error al reservar turno: ' + error.message);
+      } else {
+        var t = document.getElementById('toast');
+        t.innerText = '✅ ¡Turno Reservado con Éxito!';
+        t.classList.add('show');
+        document.getElementById('formCita').reset();
+        setTimeout(() => { t.classList.remove('show'); }, 4000);
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

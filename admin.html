@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Panel BarberSaaS</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght=700;900&family=DM+Sans:wght=300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+:root{
+  --gold:#C9A84C;--gold-light:#E8C97A;--dark:#0E0E0E;--dark2:#1A1A1A;
+  --dark3:#252525;--dark4:#2E2E2E;--text:#E8E0D0;--muted:#7A7268;
+  --green:#2ECC71;--red:#E74C3C;--blue:#3498DB;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--dark);color:var(--text);min-height:100vh;}
+
+#screenLoading{position:fixed;inset:0;background:var(--dark);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s ease;}
+.spinner{width:50px;height:50px;border:3px solid var(--dark3);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:15px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+#screenLogin{position:fixed;inset:0;background:var(--dark);display:flex;align-items:center;justify-content:center;z-index:9000;}
+.login-box{background:var(--dark2);border:1px solid rgba(201,168,76,.15);padding:40px;border-radius:16px;width:100%;max-width:380px;text-align:center;}
+.login-box h1{font-family:'Playfair Display',serif;font-size:2rem;color:var(--gold);margin-bottom:25px;}
+.input-premium{width:100%;padding:14px;background:var(--dark3);border:1px solid var(--dark4);border-radius:8px;color:var(--text);font-size:1rem;margin-bottom:20px;outline:none;text-align:center;transition:all .3s;}
+.input-premium:focus{border-color:var(--gold);background:var(--dark4);}
+
+.btn-gold{width:100%;padding:14px;background:linear-gradient(135deg,var(--gold),#A38436);color:var(--dark);border:none;border-radius:8px;font-weight:600;font-size:1rem;cursor:pointer;transition:all .3s;}
+.btn-gold:hover{background:linear-gradient(135deg,var(--gold-light),var(--gold));transform:translateY(-1px);}
+
+header{background:var(--dark2);border-bottom:1px solid var(--dark3);padding:20px 40px;display:flex;justify-content:space-between;align-items:center;}
+header h2{font-family:'Playfair Display',serif;color:var(--gold);}
+.logout-btn{background:transparent;border:1px solid var(--muted);color:var(--muted);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:.85rem;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+
+.container{max-width:1200px;margin:40px auto;padding:0 20px;display:grid;grid-template-columns:1fr 1.2fr;gap:30px;}
+@media(max-width:900px){.container{grid-template-columns:1fr;}}
+
+.panel-card{background:var(--dark2);border:1px solid var(--dark3);border-radius:12px;padding:30px;}
+.panel-card h3{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold);margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+
+.form-group{margin-bottom:18px;}
+.form-group label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;}
+.form-group input, .form-group textarea{width:100%;padding:12px;background:var(--dark3);border:1px solid var(--dark4);border-radius:6px;color:var(--text);font-size:.95rem;outline:none;}
+.form-group input:focus{border-color:var(--gold);}
+
+.servicios-header{display:flex;justify-content:space-between;margin-bottom:10px;}
+.btn-add-serv{background:none;border:none;color:var(--gold);font-size:.85rem;cursor:pointer;font-weight:500;}
+.servicio-row{display:flex;gap:10px;margin-bottom:8px;align-items:center;}
+.btn-del-serv{background:none;border:none;color:var(--red);font-size:1.2rem;cursor:pointer;padding:0 5px;}
+
+.barbero-item{background:var(--dark3);border:1px solid var(--dark4);border-radius:8px;padding:15px;margin-bottom:12px;}
+.barbero-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.barbero-name{font-weight:600;color:var(--gold-light);font-size:1.1rem;}
+.barbero-negocio{font-size:.85rem;color:var(--muted);}
+.barbero-actions{display:flex;gap:10px;margin-top:10px;border-top:1px solid var(--dark4);padding-top:10px;}
+.btn-action{flex:1;padding:8px;border-radius:4px;font-size:.8rem;font-weight:500;cursor:pointer;border:none;text-align:center;text-decoration:none;}
+.btn-blue{background:rgba(52,152,219,0.15);color:var(--blue);}
+.btn-blue:hover{background:var(--blue);color:var(--dark);}
+.btn-red{background:rgba(231,76,60,0.15);color:var(--red);}
+.btn-red:hover{background:var(--red);color:var(--dark);}
+
+#toast{position:fixed;bottom:20px;right:20px;background:var(--gold);color:var(--dark);padding:12px 24px;border-radius:6px;font-weight:600;transform:translateY(100px);opacity:0;transition:all .3s ease;z-index:10000;}
+#toast.show{transform:translateY(0);opacity:1;}
+
+#modalFondo{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9500;}
+#modalFondo.visible{opacity:1;pointer-events:auto;}
+.modal-box{background:var(--dark2);border:1px solid var(--dark3);padding:30px;border-radius:12px;width:100%;max-width:500px;position:relative;}
+.modal-close{position:absolute;top:15px;right:15px;background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;}
+.citas-lista{max-height:400px;overflow-y:auto;margin-top:15px;}
+.cita-card{background:var(--dark3);border-left:4px solid var(--gold);padding:12px;margin-bottom:10px;border-radius:0 6px 6px 0;}
+.cita-meta{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:5px;}
+</style>
+</head>
+<body>
+
+<div id="screenLoading"><div class="spinner"></div><p style="color:var(--muted); font-size:.9rem;">Iniciando entorno seguro...</p></div>
+
+<div id="screenLogin">
+  <div class="login-box">
+    <h1>BarberSaaS</h1>
+    <input type="password" id="passInput" class="input-premium" placeholder="Contraseña de Administrador">
+    <button onclick="verificarLogin()" class="btn-gold">Acceder al Sistema</button>
+  </div>
+</div>
+
+<header>
+  <h2>BarberSaaS Admin</h2>
+  <button class="logout-btn" onclick="logout()">Cerrar Sesión</button>
+</header>
+
+<div class="container">
+  <!-- COLUMNA CREAR -->
+  <div class="panel-card">
+    <h3>✨ Nuevo barbero</h3>
+    <form id="formBarbero">
+      <div class="form-group">
+        <label>Nombre del Barbero</label>
+        <input type="text" id="bNombre" required placeholder="Ej: Camilo Silva">
+      </div>
+      <div class="form-group">
+        <label>Nombre del Negocio</label>
+        <input type="text" id="bNegocio" required placeholder="Ej: Barbería Premium">
+      </div>
+      <div class="form-group">
+        <label>Ciudad</label>
+        <input type="text" id="bCiudad" required placeholder="Ej: Puerto Asís">
+      </div>
+      <div class="form-group">
+        <label>WhatsApp (Sin +57, solo 10 números)</label>
+        <input type="tel" id="bWhatsapp" required placeholder="Ej: 3201234567">
+      </div>
+      <div class="form-group">
+        <label>URL Base del Hosting</label>
+        <input type="url" id="bUrlBase" required placeholder="https://barberia-links.pages.dev">
+        <p style="color:var(--muted); font-size:.75rem; margin-top:4px;">Inserta el link de Cloudflare sin barra al final.</p>
+      </div>
+      
+      <div style="border-top:1px solid var(--dark3); margin:20px 0; padding-top:15px;">
+        <div class="servicios-header">
+          <label>Servicios y Precios</label>
+          <button type="button" class="btn-add-serv" onclick="agregarFilaServicio()">+ Añadir servicio</button>
+        </div>
+        <div id="contenedorServicios">
+          <div class="servicio-row">
+            <input type="text" placeholder="Corte Clásico" style="flex:2;" required class="s-nombre">
+            <input type="number" placeholder="15000" style="flex:1;" required class="s-precio">
+            <button type="button" class="btn-del-serv" onclick="this.parentElement.remove()">×</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" id="btnGuardar" class="btn-gold">Guardar y Generar Enlace Comercial</button>
+    </form>
+  </div>
+
+  <!-- COLUMNA LISTADO -->
+  <div class="panel-card">
+    <h3>👥 Barberos registrados</h3>
+    <div id="listaBarberos">
+      <p style="color:var(--muted); font-size:.9rem;">No hay barberos creados aún.</p>
+    </div>
+  </div>
+</div>
+
+<div id="modalFondo">
+  <div class="modal-box" id="modalContenido">
+    <button class="modal-close" onclick="cerrarModal()">×</button>
+    <h3 id="modalTitulo" style="font-family:'Playfair Display',serif; color:var(--gold); margin-bottom:15px;"></h3>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// CONFIGURACIÓN DE TU NUEVO FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyD-FALSA_API_KEY_SOLO_REEMPLAZA_SI_QUIERES",
+  authDomain: "barberia-sistema-2026.firebaseapp.com",
+  databaseURL: "https://barberia-sistema-2026-default-rtdb.firebaseio.com",
+  projectId: "barberia-sistema-2026",
+  storageBucket: "barberia-sistema-2026.appspot.com",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+window.addEventListener('load', function() {
+  document.getElementById('screenLoading').style.opacity = '0';
+  setTimeout(() => document.getElementById('screenLoading').style.display = 'none', 400);
+  if(localStorage.getItem('barberSaaSAdmin') === 'true') {
+    document.getElementById('screenLogin').style.display = 'none';
+    cargarBarberos();
+  }
+});
+
+function verificarLogin() {
+  if(document.getElementById('passInput').value === 'barberia2024') {
+    localStorage.setItem('barberSaaSAdmin', 'true');
+    document.getElementById('screenLogin').style.display = 'none';
+    cargarBarberos();
+    toast('🔓 Acceso concedido');
+  } else {
+    alert('Contraseña incorrecta');
+  }
+}
+
+function logout() {
+  localStorage.removeItem('barberSaaSAdmin');
+  location.reload();
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.innerText = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function agregarFilaServicio() {
+  var div = document.createElement('div');
+  div.className = 'servicio-row';
+  div.innerHTML = '<input type="text" placeholder="Servicio" style="flex:2;" required class="s-nombre">' +
+                  '<input type="number" placeholder="Precio" style="flex:1;" required class="s-precio">' +
+                  '<button type="button" class="btn-del-serv" onclick="this.parentElement.remove()">×</button>';
+  document.getElementById('contenedorServicios').appendChild(div);
+}
+
+document.getElementById('formBarbero').addEventListener('submit', function(e) {
+  e.preventDefault();
+  var btn = document.getElementById('btnGuardar');
+  btn.disabled = true;
+  btn.innerText = 'Guardando...';
+
+  var nombre = document.getElementById('bNombre').value.trim();
+  var negocio = document.getElementById('bNegocio').value.trim();
+  var ciudad = document.getElementById('bCiudad').value.trim();
+  var whatsapp = document.getElementById('bWhatsapp').value.trim();
+  var urlBase = document.getElementById('bUrlBase').value.trim();
+
+  var servicios = [];
+  var filas = document.querySelectorAll('.servicio-row');
+  filas.forEach(function(f) {
+    var nom = f.querySelector('.s-nombre').value.trim();
+    var pre = f.querySelector('.s-precio').value.trim();
+    if(nom && pre) servicios.push({nombre: nom, precio: parseInt(pre)});
+  });
+
+  var nuevoRef = db.ref('barberos').push();
+  var id = nuevoRef.key;
+
+  // Lógica de URL unificada: concatena exactamente "barberia.html?id=" sin romper la ruta
+  var urlLimpia = urlBase.endsWith('/') ? urlBase : urlBase + '/';
+  var linkFinal = urlLimpia + 'barberia.html?id=' + id;
+
+  nuevoRef.set({
+    id: id,
+    nombre: nombre,
+    negocio: negocio,
+    ciudad: ciudad,
+    whatsapp: whatsapp,
+    urlBase: urlBase,
+    linkFinal: linkFinal,
+    servicios: servicios,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  }, function(error) {
+    btn.disabled = false;
+    btn.innerText = 'Guardar y Generar Enlace Comercial';
+    if(error) {
+      alert('Error en Firebase: ' + error.message);
+    } else {
+      toast('🚀 ¡Barbero creado con éxito!');
+      abrirModalLink(nombre, linkFinal);
+      document.getElementById('formBarbero').reset();
+      document.getElementById('contenedorServicios').innerHTML = 
+        '<div class="servicio-row"><input type="text" placeholder="Corte Clásico" style="flex:2;" required class="s-nombre"><input type="number" placeholder="15000" style="flex:1;" required class="s-precio"><button type="button" class="btn-del-serv" onclick="this.parentElement.remove()">×</button></div>';
+    }
+  });
+});
+
+function cargarBarberos() {
+  db.ref('barberos').on('value', function(snapshot) {
+    var container = document.getElementById('listaBarberos');
+    container.innerHTML = '';
+    if(!snapshot.exists()) {
+      container.innerHTML = '<p style="color:var(--muted); font-size:.9rem;">No hay barberos creados aún.</p>';
+      return;
+    }
+    snapshot.forEach(function(child) {
+      var b = child.val();
+      var div = document.createElement('div');
+      div.className = 'barbero-item';
+      div.innerHTML = '<div class="barbero-header"><div><div class="barbero-name">'+esc(b.nombre)+'</div><div class="barbero-negocio">'+esc(b.negocio)+' — '+esc(b.ciudad)+'</div></div></div>' +
+                      '<div class="barbero-actions">' +
+                        '<button class="btn-action btn-blue" onclick="verLink(\''+b.id+'\')">🔗 Ver Link</button>' +
+                        '<button class="btn-action btn-blue" onclick="verCitas(\''+b.id+'\')">📅 Citas</button>' +
+                        '<button class="btn-action btn-red" onclick="eliminarBarbero(\''+b.id+'\')">🗑️ Borrar</button>' +
+                      '</div>';
+      container.appendChild(div);
+    });
+  });
+}
+
+function verLink(id) {
+  db.ref('barberos/' + id).once('value', function(s) {
+    if(s.exists()) abrirModalLink(s.val().nombre, s.val().linkFinal);
+  });
+}
+
+function abrirModalLink(nombre, link) {
+  document.getElementById('modalTitulo').innerText = 'Enlace Comercial para ' + nombre;
+  document.getElementById('modalBody').innerHTML = 
+    '<p style="margin-bottom:15px; font-size:.9rem; color:var(--muted);">Este es el enlace comercial único listo para tus redes sociales:</p>' +
+    '<input type="text" readonly value="'+link+'" id="urlInputModal" style="width:100%; padding:12px; background:var(--dark3); border:1px solid var(--gold); border-radius:6px; color:var(--gold-light); font-weight:500; text-align:center; margin-bottom:15px; outline:none;">' +
+    '<button class="btn-gold" onclick="copiarTextoInput()">📋 Copiar Enlace</button>';
+  document.getElementById('modalFondo').classList.add('visible');
+}
+
+function copiarTextoInput() {
+  var input = document.getElementById('urlInputModal');
+  input.select();
+  document.execCommand('copy');
+  toast('📋 Copiado al portapapeles');
+}
+
+function verCitas(id) {
+  document.getElementById('modalTitulo').innerText = 'Turnos Reservados';
+  document.getElementById('modalBody').innerHTML = '<div class="citas-lista" id="citasContenedorModal">Cargando agenda...</div>';
+  document.getElementById('modalFondo').classList.add('visible');
+
+  db.ref('citas').orderByChild('barberoId').equalTo(id).on('value', function(snapshot) {
+    var cModal = document.getElementById('citasContenedorModal');
+    if(!cModal) return;
+    cModal.innerHTML = '';
+    if(!snapshot.exists()) {
+      cModal.innerHTML = '<p style="color:var(--muted); font-size:.9rem; text-align:center;">No hay citas agendadas.</p>';
+      return;
+    }
+    snapshot.forEach(function(child) {
+      var c = child.val();
+      var div = document.createElement('div');
+      div.className = 'cita-card';
+      div.innerHTML = '<div class="cita-meta"><span>📅 '+esc(c.fecha)+' — ⏰ '+esc(c.hora)+'</span><span style="color:var(--gold);">'+esc(c.servicio)+'</span></div>' +
+                      '<div style="font-weight:600; margin-bottom:4px;">👤 '+esc(c.cliente)+'</div>' +
+                      '<div style="font-size:.85rem; color:var(--muted);">📱 WhatsApp: '+esc(c.telefono)+'</div>';
+      cModal.appendChild(div);
+    });
+  });
+}
+
+function eliminarBarbero(id) {
+  if(confirm('¿Seguro que deseas eliminar este barbero?')) {
+    db.ref('barberos/' + id).remove().then(() => toast('🗑️ Barbero removido'));
+  }
+}
+
+function cerrarModal() { document.getElementById('modalFondo').classList.remove('visible'); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
